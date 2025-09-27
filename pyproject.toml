@@ -1,0 +1,80 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cloud-host-cleanup-service"
+version = "1.0.0"
+description = "云主机清理服务，用于定期清理临时文件、日志和缓存"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [
+    {name = "Your Name", email = "your.email@example.com"}
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: System :: Systems Administration",
+    "Topic :: System :: Archiving :: Backup",
+    "Topic :: Utilities",
+]
+keywords = ["cleanup", "service", "windows", "file-management", "automation"]
+requires-python = ">=3.8"
+
+dependencies = [
+    "pywin32>=306",
+    "PyYAML>=6.0",
+    "psutil>=5.9.0",
+    "croniter>=1.3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0",
+    "black>=23.0.0",
+    "flake8>=6.0.0",
+    "mypy>=1.0.0",
+    "pre-commit>=3.0.0",
+]
+enhanced = [
+    "colorlog>=6.7.0",
+    "jsonschema>=4.17.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/yourusername/cloud-host-cleanup-service"
+Repository = "https://github.com/yourusername/cloud-host-cleanup-service.git"
+Issues = "https://github.com/yourusername/cloud-host-cleanup-service/issues"
+
+[project.scripts]
+cloud-cleanup = "main:main"
+
+[tool.setuptools]
+py-modules = ["main"]
+
+[tool.black]
+line-length = 88
+target-version = ['py38']
+include = '\.pyi?$'
+
+[tool.mypy]
+python_version = "3.8"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
