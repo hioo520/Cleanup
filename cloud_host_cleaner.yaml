@@ -1,105 +1,11 @@
-# 云主机清理服务配置示例
-# Cloud Host Cleanup Service Configuration Example
-
-service:
-  # 服务基本信息
-  name: "CloudHostCleaner"
-  version: 1.0
-  
-  # 日志配置
-  log_path: "log/cloud_host_cleaner/cloud_host_cleaner.log"
-  log_level: "INFO"              # DEBUG, INFO, WARNING, ERROR, CRITICAL
-  log_max_bytes: 10485760        # 10MB，日志文件最大大小
-  log_backup_count: 10           # 保留的日志备份数量
-  
-  # 性能配置
-  max_threads: 4                 # 最大并发线程数
-  check_interval: 60             # 任务检查间隔（秒）
-  max_cpu_usage: 5.0             # 最大CPU使用率限制（%）
-  max_memory_mb: 100             # 最大内存使用限制（MB）
-
-# 定时清理任务配置
 schedules:
-  # Windows临时目录清理
-  - name: "clean_windows_temp_dir"
-    enable: true                 # 是否启用此任务
-    cron: "0 2 * * *"           # 每天凌晨2点执行
+  - cron: 0/1 * * * *
+    name: daily_temp_cleanup
     paths:
-      - "C:/Windows/Temp/**"     # 递归清理所有子目录
-      - "C:/temp/**"
-      - "%TEMP%/**"              # 支持环境变量
+    - A:/temp/**
+    - C:/Windows/temp/**
     rules:
-      older_than: "7d"           # 清理7天前的文件
-      file_types: []             # 空表示所有文件类型
-      exclude_patterns:          # 排除模式
-        - "important_*"
-        - "*.lock"
-
-  # 应用缓存清理（每周一次）
-  - name: "wcb_client_cache"
-    enable: true
-    cron: "0 3 * * 0"           # 每周日凌晨3点
-    paths:
-      - "C:/wcbclient/cache/**"
-    rules:
-      older_than: "1d"           # 清理1天前的文件
-
-  # 日志文件清理
-  - name: "clean_application_logs"
-    enable: true
-    cron: "30 1 * * *"          # 每天凌晨1:30
-    paths:
-      - "C:/logs/**"
-      - "D:/app_logs/**"
-    rules:
-      older_than: "30d"          # 清理30天前的日志
-      file_types:
-        - "*.log"
-        - "*.txt"
-        - "*.out"
-      exclude_patterns:
-        - "system_*"             # 排除系统日志
-        - "*_backup.log"         # 排除备份日志
-
-  # 浏览器缓存清理
-  - name: "browser_cache_cleanup"
-    enable: false                # 默认禁用，需要时启用
-    cron: "0 4 * * 1"           # 每周一凌晨4点
-    paths:
-      - "C:/Users/*/AppData/Local/Google/Chrome/User Data/*/Cache/**"
-      - "C:/Users/*/AppData/Local/Microsoft/Edge/User Data/*/Cache/**"
-    rules:
-      older_than: "3d"
-
-  # 系统垃圾文件清理
-  - name: "system_junk_cleanup"
-    enable: true
-    cron: "0 5 * * 6"           # 每周六凌晨5点
-    paths:
-      - "C:/Windows/SoftwareDistribution/Download/**"
-      - "C:/Windows/System32/config/systemprofile/AppData/Local/Temp/**"
-    rules:
-      older_than: "1d"
-      exclude_patterns:
-        - "*.dll"
-        - "*.exe"
-        - "*.sys"
-
-# 高级配置示例（可选）
-advanced:
-  # 文件大小过滤
-  size_filters:
-    min_size: "1KB"             # 最小文件大小
-    max_size: "100MB"           # 最大文件大小
-  
-  # 安全设置
-  safety:
-    dry_run: false              # 是否只模拟删除（不实际删除）
-    confirm_before_delete: false # 是否在删除前确认
-    backup_before_delete: false  # 是否在删除前备份
-  
-  # 通知设置
-  notifications:
-    email_on_completion: false   # 完成后发送邮件
-    email_on_error: true        # 出错时发送邮件
-    webhook_url: ""             # Webhook通知地址
+      older_than: 1s
+service:
+  max_cpu_usage: 5.0
+  max_memory_mb: 50

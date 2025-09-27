@@ -17,6 +17,7 @@ import ctypes
 import platform
 from pathlib import Path
 from croniter import croniter
+import win32timezone
 
 # 常量定义
 DEFAULT_CONFIG_PATH = "cloud_host_cleaner.yaml"
@@ -141,7 +142,7 @@ class ConfigManager:
     def get_log_path(self):
         """获取日志路径"""
         return self.config.get("service", {}).get(
-            "log_path", "log/cloud_host_cleaner/cloud_host_cleaner.log"
+            "log_path", "./cloud_host_cleaner.log"
         )
 
     def get_version(self):
@@ -759,13 +760,13 @@ class CleanupService(win32serviceutil.ServiceFramework):
             _config_manager = ConfigManager(config_path)
 
             # 初始化日志
-            log_path = os.path.join(service_dir, _config_manager.get_log_path())
-            os.makedirs(log_path, exist_ok=True)
+            log_path = os.path.join('./cloud_host_cleaner_AAA.log')
+            # os.makedirs(log_path, exist_ok=True)
             log_manager = LogManager(
                 self._svc_name_, log_level=logging.INFO, log_path=log_path
             )
             self.logger = log_manager.get_logger()
-            self.logger.info("正在初始化清理服务...")
+            self.logger.info(f"正在初始化清理服务...{log_path}")
 
             # 加载配置
             self.config_manager = ConfigManager(config_path, logger=self.logger)
@@ -1095,7 +1096,7 @@ if __name__ == "__main__":
             except Exception as e:
                 # 如果不是作为服务启动，则以非交互模式运行
                 print(f"无法启动为Windows服务: {str(e)}")
-                print("切换到非交互模式...")
+                print(f"切换到非交互模式...{'管理员启动' if is_admin() else '普通用户启动'}")
                 run_as_non_interactive()
         else:
             # 非Windows系统以控制台模式运行
@@ -1120,3 +1121,4 @@ if __name__ == "__main__":
             print("错误: 服务管理命令仅支持Windows系统")
             print("在其他系统上请直接运行程序")
             sys.exit(1)
+# pyinstaller .\build.spec
