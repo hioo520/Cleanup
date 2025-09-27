@@ -144,7 +144,12 @@ class ConfigManager:
     def get_log_path(self):
         """获取日志路径"""
         return self.config.get("service", {}).get(
-            "log_path", "log/cloud_host_cleaner/cloud_host_cleaner.log"
+            "log_path", "log/cloud_host_cleaner/"
+        )
+    def get_log_name(self):
+        """获取日志路径"""
+        return self.config.get("service", {}).get(
+            "log_name", "cloud_host_cleaner.log"
         )
 
     def get_version(self):
@@ -879,7 +884,7 @@ class CleanupService(win32serviceutil.ServiceFramework):
             log_path = os.path.join(service_dir, _config_manager.get_log_path())
             os.makedirs(log_path, exist_ok=True)
             log_manager = LogManager(
-                self._svc_name_, log_level=logging.INFO, log_path=log_path
+                self._svc_name_, log_level=logging.INFO, log_path=log_path+_config_manager.get_log_name()
             )
             self.logger = log_manager.get_logger()
             self.logger.info("正在初始化清理服务...")
