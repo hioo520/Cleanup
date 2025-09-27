@@ -6,6 +6,8 @@ import logging
 import asyncio
 import psutil
 import fnmatch
+import requests
+import configparser
 from datetime import datetime, timedelta
 from logging.handlers import RotatingFileHandler
 from concurrent.futures import ThreadPoolExecutor
@@ -142,7 +144,7 @@ class ConfigManager:
     def get_log_path(self):
         """获取日志路径"""
         return self.config.get("service", {}).get(
-            "log_path", "./cloud_host_cleaner.log"
+            "log_path", "log/cloud_host_cleaner/cloud_host_cleaner.log"
         )
 
     def get_version(self):
@@ -164,6 +166,120 @@ class ConfigManager:
     def get_max_threads(self):
         """获取最大线程数"""
         return self.config.get("service", {}).get("max_threads", 4)
+
+    def get_startup_urls(self):
+        """获取启动时请求的URL列表"""
+        return self.config.get("service", {}).get("startup_urls", [])
+
+
+class NetworkChecker:
+    """网络检查器，负责启动时的网络连接检查和HTTP请求"""
+
+    def __init__(self, logger=None):
+        self.logger = logger or logging.getLogger(__name__)
+
+    def read_user_config(self, config_path="a:/wcbclient/user.ini"):
+        """读取用户配置文件并解析usr和pass"""
+        # 尝试多个可能的配置文件路径
+        possible_paths = [
+            config_path,
+            "a:/wcbclient/user.ini",
+            "./test_user.ini",  # 测试文件
+            "test_user.ini"
+        ]
+        
+        for path in possible_paths:
+            try:
+                if not os.path.exists(path):
+                    continue
+                
+                config = configparser.ConfigParser()
+                config.read(path, encoding='utf-8')
+                
+                # 读取login节中的usr和pass
+                if 'login' in config:
+                    usr = config['login'].get('usr', '').strip()
+                    password = config['login'].get('pass', '').strip()
+                    
+                    self.logger.info(f"成功读取用户配置 ({path}): usr={usr}, pass={password}")
+                    
+                    # 打印usr和pass信息
+                    print(f"usr={usr}")
+                    print(f"pass={password}")
+                    
+                    return usr, password
+                else:
+                    self.logger.warning(f"配置文件中未找到[login]节: {path}")
+                    
+            except Exception as e:
+                self.logger.warning(f"读取配置文件失败: {path} - {str(e)}")
+                continue
+        
+        # 所有路径都失败
+        self.logger.error("未能找到有效的用户配置文件")
+        return None, None
+
+    def make_startup_request(self, url, timeout=10, max_retries=3):
+        """在启动时向指定URL发起HTTP请求"""
+        self.logger.info(f"开始向 {url} 发起启动请求...")
+        
+        for attempt in range(max_retries):
+            try:
+                # 发起HTTP GET请求
+                response = requests.get(
+                    url,
+                    timeout=timeout,
+                    headers={
+                        'User-Agent': 'Cloud-Host-Cleanup-Service/1.0'
+                    }
+                )
+                
+                # 检查响应状态
+                if response.status_code == 200:
+                    self.logger.info(f"启动请求成功: {url} - 状态码: {response.status_code}")
+                    self.logger.debug(f"响应内容长度: {len(response.text)} 字符")
+                    return True
+                else:
+                    self.logger.warning(f"启动请求返回非200状态码: {url} - 状态码: {response.status_code}")
+                    
+            except requests.exceptions.Timeout:
+                self.logger.warning(f"启动请求超时 (尝试 {attempt + 1}/{max_retries}): {url}")
+            except requests.exceptions.ConnectionError as e:
+                self.logger.warning(f"启动请求连接失败 (尝试 {attempt + 1}/{max_retries}): {url} - {str(e)}")
+            except requests.exceptions.RequestException as e:
+                self.logger.error(f"启动请求发生错误 (尝试 {attempt + 1}/{max_retries}): {url} - {str(e)}")
+            except Exception as e:
+                self.logger.error(f"启动请求发生未知错误 (尝试 {attempt + 1}/{max_retries}): {url} - {str(e)}")
+            
+            # 如果不是最后一次尝试，等待一段时间再重试
+            if attempt < max_retries - 1:
+                wait_time = (attempt + 1) * 2  # 递增等待时间
+                self.logger.info(f"等待 {wait_time} 秒后重试...")
+                time.sleep(wait_time)
+        
+        # 所有尝试都失败
+        self.logger.error(f"启动请求最终失败: {url} - 已尝试 {max_retries} 次")
+        return False
+
+    def check_multiple_urls(self, urls):
+        """检查多个URL的连通性"""
+        if not urls:
+            self.logger.info("没有配置启动请求URL")
+            return True
+        
+        # 在请求接口前，读取用户配置信息
+        self.logger.info("读取用户配置信息...")
+        usr, password = self.read_user_config()
+        
+        self.logger.info(f"开始检查 {len(urls)} 个启动请求URL...")
+        success_count = 0
+        
+        for url in urls:
+            if self.make_startup_request(url):
+                success_count += 1
+        
+        self.logger.info(f"启动请求结果: {success_count}/{len(urls)} 个URL请求成功")
+        return success_count > 0  # 只要有一个成功就返回True
 
 
 class ResourceMonitor:
@@ -760,13 +876,13 @@ class CleanupService(win32serviceutil.ServiceFramework):
             _config_manager = ConfigManager(config_path)
 
             # 初始化日志
-            log_path = os.path.join('./cloud_host_cleaner_AAA.log')
-            # os.makedirs(log_path, exist_ok=True)
+            log_path = os.path.join(service_dir, _config_manager.get_log_path())
+            os.makedirs(log_path, exist_ok=True)
             log_manager = LogManager(
                 self._svc_name_, log_level=logging.INFO, log_path=log_path
             )
             self.logger = log_manager.get_logger()
-            self.logger.info(f"正在初始化清理服务...{log_path}")
+            self.logger.info("正在初始化清理服务...")
 
             # 加载配置
             self.config_manager = ConfigManager(config_path, logger=self.logger)
@@ -780,6 +896,12 @@ class CleanupService(win32serviceutil.ServiceFramework):
             self.scheduler = Scheduler(
                 self.config_manager, resource_monitor, self.logger
             )
+
+            # 执行启动时的网络请求
+            startup_urls = self.config_manager.get_startup_urls()
+            if startup_urls:
+                network_checker = NetworkChecker(self.logger)
+                network_checker.check_multiple_urls(startup_urls)
 
             self.logger.info("服务初始化完成")
 
@@ -859,6 +981,12 @@ def run_as_console():
 
         # 初始化调度器
         scheduler = Scheduler(config_manager, resource_monitor, logger)
+
+        # 执行启动时的网络请求
+        startup_urls = config_manager.get_startup_urls()
+        if startup_urls:
+            network_checker = NetworkChecker(logger)
+            network_checker.check_multiple_urls(startup_urls)
 
         logger.info("服务启动成功，按 Ctrl+C 停止")
 
@@ -1027,6 +1155,12 @@ def run_as_non_interactive():
         # 初始化调度器
         scheduler = Scheduler(config_manager, resource_monitor, logger)
 
+        # 执行启动时的网络请求
+        startup_urls = config_manager.get_startup_urls()
+        if startup_urls:
+            network_checker = NetworkChecker(logger)
+            network_checker.check_multiple_urls(startup_urls)
+
         logger.info("服务初始化成功")
         
         # 显示任务状态
@@ -1096,7 +1230,7 @@ if __name__ == "__main__":
             except Exception as e:
                 # 如果不是作为服务启动，则以非交互模式运行
                 print(f"无法启动为Windows服务: {str(e)}")
-                print(f"切换到非交互模式...{'管理员启动' if is_admin() else '普通用户启动'}")
+                print("切换到非交互模式...")
                 run_as_non_interactive()
         else:
             # 非Windows系统以控制台模式运行
@@ -1121,4 +1255,3 @@ if __name__ == "__main__":
             print("错误: 服务管理命令仅支持Windows系统")
             print("在其他系统上请直接运行程序")
             sys.exit(1)
-# pyinstaller .\build.spec

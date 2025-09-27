@@ -9,3 +9,8 @@ schedules:
 service:
   max_cpu_usage: 5.0
   max_memory_mb: 50
+  # 启动时的HTTP请求配置
+  startup_urls:
+    - "https://www.baidu.com"    # 百度首页
+    # - "https://www.google.com"  # Google首页（可选）
+    # - "http://httpbin.org/get" # HTTP测试接口（可选）
